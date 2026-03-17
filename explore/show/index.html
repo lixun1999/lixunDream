@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>招聘信息数据分析平台</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- 引入Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- 引入Element Plus CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <!-- 引入Element Plus JS -->
+    <script src="https://unpkg.com/element-plus"></script>
+</head>
+<body>
+    <div id="app">
+        <div class="container">
+            <header>
+                <h1>招聘信息数据分析平台</h1>
+                <p class="subtitle">基于大数据分析的招聘信息可视化与预测系统</p>
+            </header>
+
+            <div class="main-content">
+                <!-- 侧边栏 - 模式选择 -->
+                <aside class="sidebar">
+                    <div class="mode-selector">
+                        <h2>选择模式</h2>
+                        <div class="mode-buttons">
+                            <button 
+                                @click="switchMode('mode1')" 
+                                :class="{ active: currentMode === 'mode1' }"
+                                class="mode-btn"
+                            >
+                                模式一：数据可视化
+                            </button>
+                            <button 
+                                @click="switchMode('mode2')" 
+                                :class="{ active: currentMode === 'mode2' }"
+                                class="mode-btn"
+                            >
+                                模式二：薪资预测与推荐
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 模式一控制面板 -->
+                    <div v-if="currentMode === 'mode1'" class="control-panel">
+                        <h3>数据可视化配置</h3>
+                        
+                        <div class="form-group">
+                            <label>选择城市（可多选）</label>
+                            <div class="checkbox-group">
+                                <div v-for="city in cities" :key="city" class="checkbox-item">
+                                    <input 
+                                        type="checkbox" 
+                                        :id="'city-' + city" 
+                                        :value="city"
+                                        v-model="selectedCities"
+                                    >
+                                    <label :for="'city-' + city">{{ city }}</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>选择岗位（可多选）</label>
+                            <div class="checkbox-group">
+                                <div v-for="job in jobs" :key="job" class="checkbox-item">
+                                    <input 
+                                        type="checkbox" 
+                                        :id="'job-' + job" 
+                                        :value="job"
+                                        v-model="selectedJobs"
+                                    >
+                                    <label :for="'job-' + job">{{ job }}</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button 
+                            @click="executeVisualization" 
+                            :disabled="selectedCities.length === 0 || selectedJobs.length === 0"
+                            class="execute-btn"
+                        >
+                            执行数据可视化
+                        </button>
+                    </div>
+
+                    <!-- 模式二控制面板 -->
+                    <div v-if="currentMode === 'mode2'" class="control-panel">
+                        <h3>薪资预测与推荐</h3>
+                        
+                        <div class="form-group">
+                            <label for="education">学历</label>
+                            <select id="education" v-model="userInfo.education" required>
+                                <option value="">请选择学历</option>
+                                <option value="大专">大专</option>
+                                <option value="本科">本科</option>
+                                <option value="硕士">硕士</option>
+                                <option value="博士">博士</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="experience">工作经验</label>
+                            <select id="experience" v-model="userInfo.experience" required>
+                                <option value="">请选择工作经验</option>
+                                <option value="无经验">无经验</option>
+                                <option value="1-3年">1-3年</option>
+                                <option value="3-5年">3-5年</option>
+                                <option value="5-10年">5-10年</option>
+                                <option value="10年以上">10年以上</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="job">岗位</label>
+                            <select id="job" v-model="userInfo.job" required>
+                                <option value="">请选择岗位</option>
+                                <option v-for="job in jobs.slice(0, 10)" :key="job" :value="job">{{ job }}</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="city">城市</label>
+                            <select id="city" v-model="userInfo.city" required>
+                                <option value="">请选择城市</option>
+                                <option v-for="city in cities.slice(0, 10)" :key="city" :value="city">{{ city }}</option>
+                            </select>
+                        </div>
+
+                        <button 
+                            @click="executeSalaryPrediction" 
+                            :disabled="!isUserInfoComplete"
+                            class="execute-btn"
+                        >
+                            查询薪资预测
+                        </button>
+
+                        <div v-if="salaryPredictionResult" class="result-section">
+                            <h4>薪资预测结果</h4>
+                            <p>预测薪资：{{ salaryPredictionResult.salary }} 元/月</p>
+                            <p>置信度：{{ salaryPredictionResult.confidence }}%</p>
+                            
+                            <button 
+                                @click="executeRecommendation" 
+                                class="recommend-btn"
+                            >
+                                获取岗位推荐
+                            </button>
+                        </div>
+                    </div>
+                </aside>
+
+                <!-- 主内容区域 -->
+                <main class="content">
+                    <div v-if="currentMode === 'mode1'" class="visualization-area">
+                        <h2>数据可视化展示</h2>
+                        <div v-if="visualizationData" class="visualization-result">
+                            <h3>可视化数据已生成</h3>
+                            <p>选择城市：{{ selectedCities.join(', ') }}</p>
+                            <p>选择岗位：{{ selectedJobs.join(', ') }}</p>
+                            <p>数据点数量：{{ visualizationData.dataPoints }}</p>
+                            <p>图表类型：{{ visualizationData.chartType }}</p>
+                            <div class="data-preview">
+                                <h4>数据预览：</h4>
+                                <pre>{{ JSON.stringify(visualizationData.sampleData, null, 2) }}</pre>
+                            </div>
+                            <div class="call-info">
+                                <h4>调用方法：</h4>
+                                <code>visualizeData(selectedCities, selectedJobs)</code>
+                                <p>返回值：包含图表配置和数据点的对象</p>
+                            </div>
+                        </div>
+                        <div v-else class="placeholder">
+                            <p>请从左侧选择城市和岗位，然后点击"执行数据可视化"按钮</p>
+                            <p>可视化功能将调用独立的 <code>dataVisualization.js</code> 文件</p>
+                        </div>
+                    </div>
+
+                    <div v-if="currentMode === 'mode2'" class="prediction-area">
+                        <h2>薪资预测与推荐结果</h2>
+                        
+                        <div v-if="salaryPredictionResult" class="prediction-result">
+                            <h3>薪资预测详情</h3>
+                            <div class="result-card">
+                                <p><strong>学历：</strong>{{ userInfo.education }}</p>
+                                <p><strong>经验：</strong>{{ userInfo.experience }}</p>
+                                <p><strong>岗位：</strong>{{ userInfo.job }}</p>
+                                <p><strong>城市：</strong>{{ userInfo.city }}</p>
+                                <p><strong>预测薪资：</strong>{{ salaryPredictionResult.salary }} 元/月</p>
+                                <p><strong>置信度：</strong>{{ salaryPredictionResult.confidence }}%</p>
+                            </div>
+                        </div>
+
+                        <div v-if="recommendationResult" class="recommendation-result">
+                            <h3>岗位推荐结果</h3>
+                            <div class="result-card">
+                                <p><strong>推荐岗位：</strong>{{ recommendationResult.recommendedJob }}</p>
+                                <p><strong>匹配度：</strong>{{ recommendationResult.matchScore }}%</p>
+                                <p><strong>预期薪资：</strong>{{ recommendationResult.expectedSalary }} 元/月</p>
+                                <p><strong>推荐理由：</strong>{{ recommendationResult.reason }}</p>
+                            </div>
+                            <div class="call-info">
+                                <h4>调用方法：</h4>
+                                <code>getRecommendations(userInfo, salaryPredictionResult)</code>
+                                <p>返回值：包含推荐岗位和详细信息的对象</p>
+                            </div>
+                        </div>
+
+                        <div v-else-if="!salaryPredictionResult" class="placeholder">
+                            <p>请从左侧填写完整的个人信息，然后点击"查询薪资预测"按钮</p>
+                            <p>薪资预测功能将调用独立的 <code>salaryPrediction.js</code> 文件</p>
+                            <p>推荐功能将调用独立的 <code>recommendation.js</code> 文件</p>
+                        </div>
+                    </div>
+                </main>
+            </div>
+
+            <footer>
+                <p>基于招聘信息的大数据分析系统 | 数据可视化与预测平台</p>
+            </footer>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
